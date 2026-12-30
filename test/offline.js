@@ -11,7 +11,7 @@ const root = path.join(__dirname, '..'), T = { '.html': 'text/html', '.js': 'tex
   await p.goto(url); await p.waitForTimeout(500);
   const fonts = await p.evaluate(async () => { await document.fonts.ready; return [...document.fonts].map(f => f.family + ' ' + f.status); });
   await p.click('#start'); await p.waitForSelector('[data-a=swap]'); await p.click('[data-a=swap]'); await p.waitForSelector('[data-a^=miss]'); await p.click('#bar .yes');
-  await p.waitForFunction(() => document.querySelectorAll('.river .tile').length > 0 || document.querySelector('[data-a]'), null, { timeout: 10000 });
-  console.log('断网能开能打', fonts, '报错', errs); if (process.argv[2]) await p.screenshot({ path: process.argv[2] });
+  await p.waitForFunction(() => document.querySelectorAll('.river .tile').length > 0 || document.querySelector('[data-a]') || /该你出牌|先打掉/.test(document.getElementById('bar').textContent), null, { timeout: 10000 });
+  console.log('断网能开能打', await p.evaluate(() => (document.querySelector('.p0 .chip.z') ? '我坐庄' : '别家坐庄')), fonts, '报错', errs); if (process.argv[2]) await p.screenshot({ path: process.argv[2] });
   await b.close(); process.exit(errs.length ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
