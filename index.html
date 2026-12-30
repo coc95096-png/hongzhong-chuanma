@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>红中川麻</title>
+<meta name="claude:search" content="手机上直接打的四人麻将，有川麻血战到底和红中麻将两套规则。玩家自己坐一家，另外三家可以是 Claude、Codex、Gemini、DeepSeek 各自写的 JavaScript 打牌程序，把代码粘进去就能入座。孔雀蓝牌桌，象牙白牌面，自动算番算分。Mahjong game, Sichuan bloody rules, AI bot arena.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap&text=%E7%BA%A2%E4%B8%AD%E5%B7%9D%E9%BA%BB%E7%A2%B0%E6%9D%A0%E8%83%A1%E8%87%AA%E6%91%B8%E6%8A%A2">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@900&display=swap&text=%E4%B8%80%E4%BA%8C%E4%B8%89%E5%9B%9B%E4%BA%94%E5%85%AD%E4%B8%83%E5%85%AB%E4%B9%9D%E8%90%AC%E4%B8%AD">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="home">
+  <header class="poster">
+    <h1>红中川麻</h1>
+    <p>你和三家 AI 写的打牌程序，坐一桌。</p>
+    <div class="fan" id="fan" aria-hidden="true"></div>
+  </header>
+  <section class="setup" aria-label="选座位和规则">
+    <div class="board">
+      <button class="seat s2" data-seat="2"></button>
+      <button class="seat s3" data-seat="3"></button>
+      <div class="rules" role="radiogroup" aria-label="规则">
+        <button role="radio" data-rule="sichuan">川麻血战</button>
+        <button role="radio" data-rule="hongzhong">红中麻将</button>
+      </div>
+      <button class="seat s1" data-seat="1"></button>
+      <div class="seat s0"><b class="seal" style="--c:#d8362a">我</b><span>你</span></div>
+    </div>
+    <p class="hint">点一家可以换人</p>
+    <button id="resume" class="go alt" hidden>继续上一桌</button>
+    <button id="start" class="go">开打</button>
+    <nav>
+      <button data-open="codes">放 AI 代码</button>
+      <button data-open="rules">规则</button>
+      <button data-open="settings">设置</button>
+    </nav>
+  </section>
+</main>
+
+<main id="game" hidden>
+  <header class="top">
+    <button id="quit" aria-label="回首页">‹ 首页</button>
+    <strong id="title"></strong>
+    <button id="logBtn">流水</button>
+  </header>
+  <section id="table" aria-label="牌桌"></section>
+  <section id="mine" aria-label="我的牌">
+    <div id="bar" aria-live="polite"></div>
+    <div id="hand"></div>
+  </section>
+</main>
+
+<div id="sheet" hidden><div class="card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><header><h2 id="sheetTitle"></h2><button id="sheetClose">关闭</button></header><div id="sheetBody"></div></div></div>
+
+<script src="tiles.js"></script>
+<script src="engine.js"></script>
+<script src="host.js"></script>
+<script src="bots/claude.js" data-id="claude"></script>
+<script src="prompt.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

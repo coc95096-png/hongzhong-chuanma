@@ -135,14 +135,14 @@ registerBot((() => {
       let inv = 1 / (good * (sh === 0 ? ready : 1.25));
       for (let k = sh - 1; k >= 0; k--) inv += 1 / (k === 0 ? 5.5 * ready : 10 + 6 * k);
       const rate = (sh + 1) / inv / total;
-      const prob = atLeast(sh + 1, x.draws * rate);
-      const gain = x.hz ? 3 : 2 ** p.fan + 0.6;
+      const prob = atLeast(sh + 1, x.draws * (x.hz ? 1 : 0.3) * rate); // 0.3：川麻里别家也在抢着胡，机会要打折（自对打调出来的）
+      const gain = x.hz ? 3 : 1.8 ** p.fan + 0.6;
       const ev = gain * prob * (1 + 0.004 * kinds);
       sum += ev; if (ev > best) best = ev;
     }
     // 听着牌还能躲查叫，所以离听牌越近越值
     let safe = 0;
-    if (!x.hz) { const sh = steps(c, need, 0, miss, false); safe = 1.5 * atLeast(Math.max(0, sh), x.draws * 0.28); }
+    if (!x.hz) { const sh = steps(c, need, 0, miss, false); safe = 4 * atLeast(Math.max(0, sh), x.draws * 0.28); }
     return best + 0.25 * (sum - best) + safe;
   }
 
@@ -172,7 +172,7 @@ registerBot((() => {
     for (const t of legal) {
       if (t === HZ && legal.length > 1) continue;
       c[t]--; x.seen[t]++;
-      const s = value(x, c, melds) - danger(x, t) - (c[t] ? 0.001 : 0);
+      const s = value(x, c, melds) - 0.5 * danger(x, t) - (c[t] ? 0.001 : 0);
       x.seen[t]--; c[t]++;
       if (!best || s > best.s) best = { t, s };
     }

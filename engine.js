@@ -246,7 +246,7 @@
       do { dice = [1 + ((this.rand() * 6) | 0), 1 + ((this.rand() * 6) | 0)]; sum = dice[0] + dice[1]; } while (sum === 5 || sum === 9);
       // 从自家逆时针数（下家=2）：拿那一家的三张
       const off = (sum - 1) % 4;
-      this.exchangeInfo = { dice, off, text: { 1: '跟下家拿牌（顺时针传）', 2: '跟对家换', 3: '跟上家拿牌（逆时针传）' }[off] };
+      this.exchangeInfo = { dice, off, text: { 1: '拿下家的牌', 2: '跟对家换', 3: '拿上家的牌' }[off] };
       await this.emit('exchangeStart');
       const picks = await Promise.all(this.players.map(p => this.ask(p.seat, 'exchange', null, a => {
         if (!Array.isArray(a) || a.length !== 3) return false;
@@ -323,7 +323,7 @@
             this.last = { tile: t, seat: p.seat };
             await this.emit('bugangTry', { seat: p.seat, tile: t });
             if (this.rule === 'sichuan') {
-              const winners = await this.askHu(p, t);
+              this.robbing = true; const winners = await this.askHu(p, t); this.robbing = false;
               if (winners.length) {
                 await this.huFrom(winners, p, t, '抢杠');
                 if (this.live.length === 1) return this.finish('三家胡牌');
