@@ -165,3 +165,6 @@ textarea{width:100%;height:110px;margin-top:8px;border:1px solid #cbbd9d;border-
 .card .tile:not(.hot):not(.hit){outline:1px solid #dccfb2}
 h1{white-space:nowrap}
 @media(orientation:landscape) and (max-height:520px){h1{font-size:min(8.8vw,80px)}.poster{padding-inline:10px}}
+
+claude-share{position:absolute;right:10px;top:8px;z-index:2}claude-share[hidden]{display:none!important}.share{min-width:56px;min-height:44px;border-radius:11px;background:var(--deep);font-size:15px;font-weight:600}
+.poster:has(claude-share:not([hidden])) h1{padding-top:44px}
