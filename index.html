@@ -32,7 +32,6 @@
       <div class="seat s0"><b class="seal" style="--c:#d8362a">我</b><span>你</span></div>
     </div>
     <p class="hint">点一家可以换人</p>
-    <p class="hint" id="pwa" role="status" hidden></p>
     <button id="resume" class="go alt" hidden>继续上一桌</button>
     <button id="start" class="go">开打</button>
     <nav>
@@ -40,6 +39,7 @@
       <button data-open="rules">规则</button>
       <button data-open="settings">设置</button>
     </nav>
+    <p class="hint" style="margin:12px 0 0" id="pwa" role="status" hidden></p>
   </section>
 </main>
 
@@ -62,6 +62,7 @@
 <script src="engine.js"></script>
 <script src="host.js"></script>
 <script src="bots/claude.js" data-id="claude"></script>
+<script src="bots/codex.js" data-id="codex"></script>
 <script src="prompt.js"></script>
 <script src="app.js"></script>
 <script src="pwa.js"></script>

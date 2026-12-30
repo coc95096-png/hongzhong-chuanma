@@ -8,7 +8,7 @@ const load = f => { let b; vm.runInNewContext(fs.readFileSync(f, 'utf8'), { regi
     const sum = [0, 0, 0, 0], hu = [0, 0, 0, 0], err = [0, 0, 0, 0]; let worst = 0;
     for (let g = 0; g < n; g++) {
       const map = [0, 1, 2, 3].map(s => (s + g) % 4); // 轮流换座位
-      const h = new E.Hand({ rule, seed: 9000 + (g >> 2), dealer: 0, names: map.map(i => bots[i].name),
+      const h = new E.Hand({ rule, seed: 9000 + (+process.env.SEED || 0) + (g >> 2), dealer: 0, names: map.map(i => bots[i].name),
         agents: map.map(i => ({ ask: async (k, v, o) => { const t = performance.now(); const r = bots[i].b[k](JSON.parse(JSON.stringify(v)), o && JSON.parse(JSON.stringify(o))); worst = Math.max(worst, performance.now() - t); return r && JSON.parse(JSON.stringify(r)); } })),
         onEvent: (t, d) => { if (t === 'fault') { err[map[d.seat]]++; if (err[map[d.seat]] < 3) console.log(d); } } });
       const r = await h.play();

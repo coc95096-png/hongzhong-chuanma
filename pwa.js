@@ -5,6 +5,6 @@
   const el = document.getElementById('pwa'), app = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => {
     if (app) return;
-    el.textContent = '已经存好，断网也能玩。用 Safari 的“分享 → 添加到主屏幕”，以后点图标就开。'; el.hidden = false;
+    el.textContent = '已存好，断网也能玩。Safari 分享 → 添加到主屏幕'; el.hidden = false;
   }).catch(() => {});
 })();

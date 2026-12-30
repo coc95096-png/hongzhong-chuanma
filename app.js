@@ -32,6 +32,14 @@
   const saveCfg = () => store.set('cfg', cfg);
   const ready = k => !SLOTS.includes(k) || !!(codes[k] && codes[k].ok) || !!Host.local[k];
   cfg.seats = cfg.seats.map((k, i) => (WHO[k] && ready(k) ? k : 'pc' + i));
+  // 新装进来的 AI 第一次出现时，自动顶掉一个普通电脑
+  cfg.met = cfg.met || [];
+  SLOTS.filter(k => Host.local[k] && !cfg.met.includes(k)).forEach(k => {
+    cfg.met.push(k);
+    const i = cfg.seats.findIndex(s => s.startsWith('pc'));
+    if (i > 0 && !cfg.seats.includes(k)) cfg.seats[i] = k;
+  });
+  saveCfg();
 
   const agents = {};
   function agentFor(k) {
