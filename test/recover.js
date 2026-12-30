@@ -30,7 +30,7 @@ const crash = 'let n=0;registerBot({exchange(s){throw new Error("换牌就炸")}
       const p = await open({ codex: { code: crash, ok: true } }); await play(p); const x = await last(p), why = x.subs.map(s => s.why).join();
       assert(x.ok, x.say); assert(/换牌就炸/.test(why)); assert(/打到一半崩了/.test(why), why); assert(x.subs.every(s => s.seat === x.r.seats.indexOf('codex'))); assert(x.notes.length); assert.deepEqual(p.errs, []);
       await p.click('#toReplay'); await p.waitForSelector('.chk'); if (process.argv[2]) { await p.$eval('.chk', e => e.scrollIntoView()); await p.screenshot({ path: process.argv[2] }); }
-      return `整局打完，代打 ${x.subs.length} 次都记下来了；${x.checks.acts.say}`;
+      return `整局打完，代打 ${x.subs.length} 次都记下来了；${x.checks.who.say}`;
     },
     async 存档改坏() {
       const p = await open(); await play(p, 2); const tot = await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('hzcm-sess')); const k = Object.keys(s.hand.answers).pop(); s.hand.answers[k] = { action: 'discard', tile: 'zz' }; s.totals = [7, -7, 0, 0]; localStorage.setItem('hzcm-sess', JSON.stringify(s)); return s.hand.seed; });
@@ -41,7 +41,11 @@ const crash = 'let n=0;registerBot({exchange(s){throw new Error("换牌就炸")}
     async 中途换代码() {
       const p = await open(); await play(p, 2); const mine = fs.readFileSync(root + '/bots/claude.js', 'utf8');
       await p.evaluate(c => localStorage.setItem('hzcm-codes', JSON.stringify({ codex: { code: c, ok: true } })), mine); await p.reload(); await p.waitForTimeout(900); if (await p.isVisible('#resume')) await p.click('#resume');
-      await play(p); const x = await last(p); assert(x.ok, x.say); assert(/Codex|codex/.test(x.checks.acts.say) && /中途换过代码/.test(x.checks.acts.say), x.checks.acts.say); assert.deepEqual(p.errs, []); return x.checks.acts.say;
+      await play(p); const x = await last(p); const fp = require('crypto').createHash('sha256').update(mine).digest('hex');
+      assert(!x.ok); assert.deepEqual([x.checks.wall.ok, x.checks.acts.ok, x.checks.score.ok, x.checks.who.ok], [true, true, true, false], x.say); assert(x.checks.who.say.includes(fp), x.checks.who.say);
+      assert(!/都通过|没换过|没有中途换/.test(x.say + Object.values(x.checks).map(c => c.say).join())); assert.deepEqual(p.errs, []);
+      await p.click('#toReplay'); await p.waitForSelector('.chk'); if (process.argv[3]) { await p.$eval('#rpCheck', e => e.scrollIntoView({ block: 'center' })); await p.screenshot({ path: process.argv[3] }); }
+      return x.say + ' ' + x.checks.who.say;
     },
     async 旧存档() {
       const p = await open(); await play(p, 2); await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('hzcm-sess')); for (const k of ['f', 'v', 'rule', 'dealer', 'seats', 'codes', 'salt', 'src', 'hash']) delete s.hand[k]; localStorage.setItem('hzcm-sess', JSON.stringify(s)); });

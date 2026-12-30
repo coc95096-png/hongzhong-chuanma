@@ -1,5 +1,5 @@
 // 先用存好的版本（断网也能开），有网时在后台换成新的，下次打开生效
-const NAME = 'hzcm-5';
+const NAME = 'hzcm-6';
 const FILES = ['./', 'index.html', 'style.css', 'tiles.js', 'engine.js', 'host.js', 'bots.js', 'replay.js', 'prompt.js', 'app.js', 'pwa.js', 'manifest.webmanifest', 'fonts/title.woff2', 'fonts/tiles.woff2', 'icons/180.png', 'icons/512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('hzcm-') && k !== NAME).map(k => caches.delete(k)))).then(() => self.clients.claim())));

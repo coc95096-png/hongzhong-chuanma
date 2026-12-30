@@ -220,7 +220,8 @@
       if (Object.prototype.hasOwnProperty.call(this.replay, id)) {
         const old = this.replay[id];
         if (!valid(old)) throw replayError('illegal', id, `第 ${id + 1} 个操作不合规则：${this.players[seat].name} ${kind} ${show(old)}`);
-        this.onReplay(id, { seat, kind });
+        // basic()：同一处境下普通电脑会怎么打，复算用它核对代打
+        this.onReplay(id, { seat, kind, answer: clean(kind, old), basic: () => clean(kind, Basic[kind](this.view(seat), options)) });
         return clean(kind, old);
       }
       if (this.strict) throw replayError('missing', id, `缺第 ${id + 1} 个操作（${this.players[seat].name} ${kind}）`);
@@ -524,7 +525,7 @@
     }
   }
 
-  const VERSION = 2; // 规则或发牌有变化就加一，旧对局记录不再拿来复算
+  const VERSION = 2; // 规则、发牌或普通电脑的打法有变化就加一，旧对局记录不再拿来复算
   const api = { VERSION, shuffled, Hand, Basic, SUITS, HZ, suitOf, toStr, toInt, countOf, isWin, evaluate, waits, rngFrom };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MJ = api;
 })(typeof self !== 'undefined' ? self : this);
