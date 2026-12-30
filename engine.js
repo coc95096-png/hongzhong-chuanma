@@ -100,17 +100,27 @@
     return { fan, names };
   }
 
-  // 听哪些牌（手里 13/10/7/4/1 张）
-  function waits(hand, rule, missing) {
+  // 听哪些牌（手里 13/10/7/4/1 张）。四张都在自己这儿的牌（手里 + 碰杠）不算听，世上没有第五张
+  function waits(hand, rule, missing, melds = []) {
     if (hand.length % 3 !== 1) return [];
     if (rule === 'sichuan' && missing && hand.some(t => suitOf(t) === missing)) return [];
-    const c = countOf(hand), out = [];
-    for (let t = 0; t < 27; t++) {
-      if (c[t] === 4) continue;
+    const own = countOf(hand), out = [];
+    for (const m of melds) own[m.tile] += m.type === 'peng' ? 3 : 4;
+    for (let t = 0; t < (rule === 'hongzhong' ? 28 : 27); t++) {
+      if (own[t] >= 4) continue;
       if (rule === 'sichuan' && suitOf(t) === missing) continue;
       if (isWin([...hand, t], rule, missing)) out.push(t);
     }
     return out;
+  }
+
+  // 洗牌：只看规则和随机数，不看谁坐哪
+  function shuffled(rule, seedOrRand) {
+    const rand = typeof seedOrRand === 'function' ? seedOrRand : rngFrom(seedOrRand), wall = [];
+    for (let t = 0; t < 27; t++) wall.push(t, t, t, t);
+    if (rule === 'hongzhong') wall.push(HZ, HZ, HZ, HZ);
+    for (let i = wall.length - 1; i > 0; i--) { const j = (rand() * (i + 1)) | 0; [wall[i], wall[j]] = [wall[j], wall[i]]; }
+    return wall;
   }
 
   const sortTiles = h => h.sort((a, b) => a - b);
@@ -221,10 +231,7 @@
     }
 
     async play() {
-      const wall = [];
-      for (let t = 0; t < 27; t++) wall.push(t, t, t, t);
-      if (this.rule === 'hongzhong') wall.push(HZ, HZ, HZ, HZ);
-      for (let i = wall.length - 1; i > 0; i--) { const j = (this.rand() * (i + 1)) | 0; [wall[i], wall[j]] = [wall[j], wall[i]]; }
+      const wall = shuffled(this.rule, this.rand);
       this.wall = wall;
       for (let i = 0; i < 4; i++) { const p = this.players[(this.dealer + i) % 4]; p.hand = sortTiles(wall.splice(0, 13)); }
       const d = this.players[this.dealer];
@@ -459,8 +466,7 @@
       }
       const left = this.live.map(p => {
         const suits = new Set([...p.hand, ...p.melds.map(m => m.tile)].map(suitOf));
-        const ws = waits(p.hand, 'sichuan', p.missing)
-          .filter(t => !p.melds.some(m => m.tile === t && m.type !== 'peng'));
+        const ws = waits(p.hand, 'sichuan', p.missing, p.melds);
         const min = ws.length ? Math.min(...ws.map(t => 2 ** evaluate([...p.hand, t], p.melds).fan)) : 0;
         p.end = suits.size === 3 ? '花猪' : ws.length ? '有叫' : '没叫';
         p.waits = ws;
@@ -500,6 +506,7 @@
     }
   }
 
-  const api = { Hand, Basic, SUITS, HZ, suitOf, toStr, toInt, countOf, isWin, evaluate, waits, rngFrom };
+  const VERSION = 2; // 规则或发牌有变化就加一，旧对局记录不再拿来复算
+  const api = { VERSION, shuffled, Hand, Basic, SUITS, HZ, suitOf, toStr, toInt, countOf, isWin, evaluate, waits, rngFrom };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MJ = api;
 })(typeof self !== 'undefined' ? self : this);

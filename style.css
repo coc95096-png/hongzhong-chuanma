@@ -170,3 +170,16 @@ h1{white-space:nowrap}
 
 claude-share{position:absolute;right:10px;top:8px;z-index:2}claude-share[hidden]{display:none!important}.share{min-width:56px;min-height:44px;border-radius:11px;background:var(--deep);font-size:15px;font-weight:600}
 .poster:has(claude-share:not([hidden])) h1{padding-top:44px}
+
+/* 复盘 */
+nav{grid-template-columns:1.5fr 1fr 1fr 1fr}nav button{padding:0 4px}
+#rpSel{width:100%;min-height:46px;border-radius:10px;border:1px solid #cbbd9d;background:#fff;color:var(--ink);font:16px/1.3 inherit;font-size:16px;padding:0 10px}
+.rp{position:sticky;top:0;background:var(--ivory);z-index:2;padding:4px 0}.rp p{min-height:1.5em;font-weight:600}.rp .acts2{margin:4px 0}.rp input{width:100%;height:32px;accent-color:var(--red)}
+.card .chip{background:#e9dfc9;color:var(--ink)}.card .chip.z{background:var(--red);color:#fff}
+.res.now{background:#fff0c4;margin-inline:-8px;padding-inline:8px;border-radius:8px}
+.card .tile.hit{background:#ffd766;outline:2px solid var(--red)}
+.res .row.riv .tile{--w:16px}.res .row.riv{opacity:.75;min-height:24px}
+.wall .tile{--w:18px}.wall .cut{width:100%;height:8px}
+
+.ctl{display:flex;gap:10px;align-items:center}.ctl .btn{flex:none;min-width:84px}.ctl input{flex:1}
+.land #sheet.ing #rpBoard{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}.land #sheet.ing #rpBoard .row .tile{--w:18px}.land #sheet.ing #rpBoard .riv .tile{--w:15px}.land #sheet.ing #rpBoard .d{font-size:19px}.land #sheet.ing #rpBoard .res{padding:6px 0}.land #sheet.ing #rpBoard .res.now{margin-inline:-6px;padding-inline:6px}

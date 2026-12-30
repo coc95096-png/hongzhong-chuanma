@@ -31,6 +31,12 @@ assert(E.isWin(hz('89w 456w 777t 11b', 4 - 3).concat(T('234b')), 'hongzhong'));
 assert(!E.isWin(hz('147w 147t 147b 2369w', 1), 'hongzhong'));
 assert.deepEqual(E.waits(T('123w 456w 789w 23t 55t'), 'sichuan', 'b').map(E.toStr), ['1t', '4t']);
 
+// Codex 审查发现的：碰了三张、手里还有第四张，不能算听第五张（种子 138937）
+assert.deepEqual(E.waits(T('5t'), 'sichuan', 'b', [M('peng','5t'),M('peng','1t'),M('peng','4t'),M('peng','6t')]), []);
+assert.deepEqual(E.waits(T('5t 789t'), 'sichuan', 'b', [M('peng','6t'),M('peng','1t'),M('peng','4t')]).map(E.toStr), ['5t']);
+// 红中自己也是听的牌
+assert(E.waits(T('123w 456w 789w 23t 55t'), 'hongzhong', null).includes(27));
+
 // —— 固定局面：平胡 杠上花的分（表里写 6 / 7，含杠分）
 async function flower(kind) {
   const h = new E.Hand({ rule: 'sichuan', seed: 1, dealer: 0, names: ['a','b','c','d'], agents: Array(4).fill({ ask: async (k, v, o) => k === 'onTurn' ? (o.canHu ? { action: 'hu' } : o.gang.length ? { action: 'gang', tile: o.gang[0] } : { action: 'discard', tile: o.discard[0] }) : (o.includes('gang') ? 'gang' : 'pass') }) });
@@ -48,6 +54,12 @@ async function flower(kind) {
   assert.deepEqual(await flower('ba'), [18, -6, -6, -6]);
   assert.deepEqual(await flower('an'), [21, -7, -7, -7]);
   assert.deepEqual(await flower('dian'), [17, -17, 0, 0]); // 5×3 + 点杠2，点杠的人承包
+  {
+    const h = new E.Hand({ rule: 'sichuan', seed: 138937, dealer: 0, names: ['a','b','c','d'], agents: Array(4).fill({ ask: async (k, v, o) => E.Basic[k](v, o) }) });
+    await h.play();
+    assert(!h.ledger.some(l => l.amt === 16 && l.why === '查叫'), '第五张五条又冒出来了');
+    assert.equal(h.players[1].end, '没叫');
+  }
   // —— 大量随机对局：分数守恒、牌不多不少
   for (const rule of ['sichuan', 'hongzhong']) {
     const st = {}; let faults = 0;
@@ -57,6 +69,7 @@ async function flower(kind) {
         agents: Array(4).fill({ ask: async (k, v, o) => E.Basic[k](v, o) }), onAnswer: (i, a) => { answers[i] = a; }, onEvent: (t, d) => { if (t === 'fault') faults++; if (t === 'hu') hus.push(d.tile); } });
       const h = mk({}); const r = await h.play();
       assert.equal(r.deltas.reduce((a, b) => a + b), 0);
+      h.players.forEach(p => (p.waits || []).forEach(t => { const own = p.hand.filter(x => x === t).length + p.melds.reduce((n, m) => n + (m.tile === t ? (m.type === 'peng' ? 3 : 4) : 0), 0); assert(own < 4, '听了第五张 ' + s); }));
       const all = Array(28).fill(0); const add = (t, n = 1) => { all[t] += n; };
       h.wall.forEach(t => add(t)); (h.codes ? h.codes.tiles : []).forEach(t => add(t));
       h.players.forEach(p => { p.hand.forEach(t => add(t)); p.discards.forEach(t => add(t)); p.melds.forEach(m => add(m.tile, m.type === 'peng' ? 3 : 4)); });

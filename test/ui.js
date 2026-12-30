@@ -7,7 +7,7 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   const url = `http://localhost:${srv.address().port}/`;
   const b = await chromium.launch(); const errs = [];
   const iPhone = devices['iPhone 13'];
-  const ctx = await b.newContext({ ...iPhone, defaultBrowserType: undefined, ...(process.env.LAND ? { viewport: { width: 750, height: 342 } } : {}) });
+  const ctx = await b.newContext({ ...iPhone, defaultBrowserType: undefined, ...(process.env.LAND ? { viewport: { width: +(process.env.LAND_W || 750), height: +(process.env.LAND_H || 342) } } : {}) });
   const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
   await p.goto(url); await p.waitForTimeout(1500); await p.screenshot({ path: out + '/home.png' });
   if (part === 'codes' || part === 'all') {
@@ -49,6 +49,17 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
       const over = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth);
       if (hand === 0) { await p.waitForTimeout(300); await p.screenshot({ path: `${out}/${rule}-end.png` }); }
       console.log(rule, hand + 1, await p.textContent('#sheetTitle'), over ? '横向溢出!' : '');
+      if (hand === 1) { // 复盘并核对
+        await p.click('#toReplay'); await p.waitForSelector('#rpBoard .res');
+        console.log(rule, '复盘:', await p.textContent('#rpCheck'), '| 共', await p.getAttribute('#rpAt', 'max'), '步');
+        for (let i = 0; i < 12; i++) await p.click('#rpNext');
+        await p.screenshot({ path: `${out}/${rule}-replay.png` });
+        const rec = await p.evaluate(() => JSON.parse(localStorage.getItem('hzcm-hist'))[0]);
+        fs.writeFileSync(`${out}/${rule}-rec.json`, JSON.stringify(rec));
+        const bad = await p.evaluate(async r => { r.deltas = [9, -3, -3, -3]; const a = await Replay.run(r, r.seats); return a.ok + ' ' + a.say; }, rec); console.log(rule, '改过分数的记录:', bad);
+        const f = await p.evaluate(() => (JSON.parse(localStorage.getItem('hzcm-faults')) || {})); console.log(rule, 'AI 出错记录:', JSON.stringify(f), 'Worker 数:', p.workers().length);
+        await p.click('#sheetClose'); await p.click('[data-a=n]'); continue;
+      }
       await p.click('#next');
     }
     await p.click('#quit');

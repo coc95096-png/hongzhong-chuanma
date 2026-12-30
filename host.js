@@ -1,4 +1,4 @@
-// 把别家 AI 写的 JS 关进 Worker 里跑：看不到牌桌，联不了网，卡住就掐掉重来。
+// 把所有 AI 写的 JS（包括 Claude 自己的）都关进 Worker 里跑：看不到牌桌，联不了网，卡住就掐掉重来。
 (function () {
   const PRE = `var __bot=null;self.registerBot=function(b){__bot=b};
 ["fetch","XMLHttpRequest","WebSocket","EventSource","importScripts","indexedDB","BroadcastChannel","Worker","caches"].forEach(function(k){try{Object.defineProperty(self,k,{value:undefined})}catch(e){}});
@@ -52,10 +52,8 @@ self.onmessage=function(e){var d=e.data;Promise.resolve().then(function(){return
     stop() { if (this.w) this.w.terminate(); this.w = null; this.boot = null; this.pend = new Map(); }
   }
 
-  // 自己写的程序直接在页面里跑
-  const local = {};
-  window.registerBot = b => { local[document.currentScript.dataset.id] = b; };
+  // 只给“普通电脑”用：它是裁判自带的补位玩家
   const localAgent = b => ({ ask: async (k, v, o) => b[k](v, o), stop() {} });
 
-  window.Host = { WorkerBot, cleanCode, local, localAgent };
+  window.Host = { WorkerBot, cleanCode, builtin: window.BOT_SRC || {}, localAgent };
 })();

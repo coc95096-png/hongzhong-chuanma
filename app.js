@@ -30,11 +30,11 @@
   const faults = store.get('faults', {});
   let sess = store.get('sess', null);        // 这一桌：总分、局数、正在打的那局
   const saveCfg = () => store.set('cfg', cfg);
-  const ready = k => !SLOTS.includes(k) || !!(codes[k] && codes[k].ok) || !!Host.local[k];
+  const ready = k => !SLOTS.includes(k) || !!(codes[k] && codes[k].ok) || !!Host.builtin[k];
   cfg.seats = cfg.seats.map((k, i) => (WHO[k] && ready(k) ? k : 'pc' + i));
   // 新装进来的 AI 第一次出现时，自动顶掉一个普通电脑
   cfg.met = cfg.met || [];
-  SLOTS.filter(k => Host.local[k] && !cfg.met.includes(k)).forEach(k => {
+  SLOTS.filter(k => Host.builtin[k] && !cfg.met.includes(k)).forEach(k => {
     cfg.met.push(k);
     const i = cfg.seats.findIndex(s => s.startsWith('pc'));
     if (i > 0 && !cfg.seats.includes(k)) cfg.seats[i] = k;
@@ -45,7 +45,7 @@
   function agentFor(k) {
     if (agents[k]) return agents[k];
     if (codes[k] && codes[k].ok) return (agents[k] = new Host.WorkerBot(codes[k].code));
-    if (Host.local[k]) return (agents[k] = Host.localAgent(Host.local[k]));
+    if (Host.builtin[k]) return (agents[k] = new Host.WorkerBot(Host.builtin[k]));
     return (agents[k] = Host.localAgent(MJ.Basic));
   }
 
@@ -89,7 +89,7 @@
   }
   document.querySelectorAll('.seat[data-seat]').forEach(b => b.onclick = () => pickSeat(+b.dataset.seat));
   document.querySelectorAll('[data-rule]').forEach(b => b.onclick = () => { cfg.rule = b.dataset.rule; saveCfg(); drawHome(); });
-  document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => ({ codes: openCodes, rules: openRules, settings: openSettings }[b.dataset.open]()));
+  document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => ({ codes: openCodes, rules: openRules, settings: openSettings, replay: () => openReplay(0) }[b.dataset.open]()));
 
   // ---------- 弹层 ----------
   let onClose = null, lastFocus = null;
@@ -106,7 +106,7 @@
   function pickSeat(i) {
     const list = ['claude', ...SLOTS, 'pc' + i];
     sheet('谁坐' + { 1: '下家', 2: '对家', 3: '上家' }[i], list.map(k => `<button class="pick" data-k="${k}" aria-pressed="${cfg.seats[i] === k}">${seal(k)}<span>${WHO[k].n}<small>${
-      k.startsWith('pc') ? '普通水平，补位用' : k === 'claude' ? '我写的打法，已就位' : ready(k) ? '代码已就位' : '还没放代码，点这里去放'}</small></span></button>`).join(''));
+      k.startsWith('pc') ? '普通水平，补位用' : k === 'claude' ? '已就位' : ready(k) ? '代码已就位' : '还没放代码，点这里去放'}</small></span></button>`).join(''));
     $('sheetBody').querySelectorAll('.pick').forEach(b => b.onclick = () => {
       const k = b.dataset.k;
       if (!ready(k)) return openCodes(k);
@@ -143,7 +143,7 @@
       };
       ta.value = drafts[k] != null ? drafts[k] : codes[k] ? codes[k].code : '';
       ta.oninput = () => { drafts[k] = ta.value; store.set('drafts', drafts); };
-      show(codes[k] && codes[k].ok ? '已就位' : Host.local[k] ? '已就位（自带）' : '还没放代码', ready(k) ? 'ok' : '');
+      show(codes[k] && codes[k].ok ? '已就位' : Host.builtin[k] ? '已就位（自带）' : '还没放代码', ready(k) ? 'ok' : '');
       err(faults[k]);
       el.querySelector('.clr').onclick = () => {
         ta.value = ''; delete drafts[k]; delete codes[k]; delete faults[k]; store.set('drafts', drafts); store.set('codes', codes); store.set('faults', faults);
@@ -213,6 +213,8 @@
   }
 
   // ---------- 打牌 ----------
+  const hist = store.get('hist', []);       // 最近 20 局，复盘和复算用
+  let down = [];                            // 没跑起来、由普通电脑代打的座位
   let G = null, run = 0, ui = {}, live = false;
   const inGame = v => { try { v ? sessionStorage.setItem('hzcm-in', '1') : sessionStorage.removeItem('hzcm-in'); } catch { } };
   $('start').onclick = () => {
@@ -233,6 +235,9 @@
     store.set('sess', sess);
     const hand = sess.hand, resuming = Object.keys(hand.answers).length;
     live = !resuming; ui = {};
+    if (!hand.hash && !resuming) { hand.salt = Replay.salt(); hand.hash = await Replay.hash(hand); store.set('sess', sess); if (my !== run) return; }
+    down = [];
+    sess.seats.forEach((k, i) => { const a = i && agentFor(k); if (a && a.start) a.start().catch(e => { if (my !== run) return; down[i] = e.message; noteFault({ seat: i, kind: '启动', msg: e.message }); if (G) draw(); }); });
     $('title').textContent = `${RULE[sess.rule]} 第 ${sess.handNo} 局`;
     const dead = () => my !== run;
     const never = new Promise(() => {});
@@ -255,6 +260,8 @@
     const r = await h.play();
     if (dead()) return;
     r.deltas.forEach((d, i) => { sess.totals[i] += d; });
+    hist.unshift({ v: MJ.VERSION, at: Date.now(), no: sess.handNo, rule: sess.rule, seed: hand.seed, salt: hand.salt, hash: hand.hash, dealer: sess.dealer, haidi: !!hand.haidi, seats: sess.seats.slice(), answers: hand.answers, deltas: r.deltas });
+    hist.length = Math.min(hist.length, 20); store.set('hist', hist);
     sess.dealer = r.nextDealer; sess.handNo++; sess.hand = null;
     store.set('sess', sess);
     draw(); endSheet(h, r);
@@ -300,7 +307,7 @@
     return Math.max(0, n - shots.size);
   }
   function waitText(hand) {
-    const p = G.players[0], ws = MJ.waits(hand, G.rule, p.missing);
+    const p = G.players[0], ws = MJ.waits(hand, G.rule, p.missing, p.melds);
     if (!ws.length) return '';
     if (ws.length > 9) return `听 ${ws.length} 种牌，共剩 ${ws.reduce((s, t) => s + leftOf(t), 0)} 张`;
     return '听' + ws.map(t => `${tileHTML(t)}×${leftOf(t)}`).join('');
@@ -317,7 +324,7 @@
       const last = h.last && h.last.seat === i && h.phase === 'play' ? p.discards.length - 1 : -1;
       return `<div class="pl p${i} ${h.turn === i && h.phase === 'play' && !p.hu ? 'on' : ''} ${p.hu ? 'out' : ''}">
         <div class="who">${seal(sess.seats[i])}<b class="n">${p.name}</b><span class="sc">${sess.totals[i] + (sess.hand ? p.delta : 0)}</span>${
-        h.dealer === i ? '<i class="chip z">庄</i>' : ''}${p.missing ? `<i class="chip">缺${SN[p.missing]}</i>` : ''}${p.hu ? `<i class="chip h">${p.hu.self ? '自摸' : '胡'}${tileName(p.hu.tile)}</i>` : ''}</div>
+        h.dealer === i ? '<i class="chip z">庄</i>' : ''}${down[i] ? '<i class="chip z">代打</i>' : ''}${p.missing ? `<i class="chip">缺${SN[p.missing]}</i>` : ''}${p.hu ? `<i class="chip h">${p.hu.self ? '自摸' : '胡'}${tileName(p.hu.tile)}</i>` : ''}</div>
         ${i ? `<div class="hold"><div class="row backs">${tileHTML(null).repeat(p.hand.length)}</div>${p.melds.length ? `<div class="row melds">${p.melds.map(meld).join('')}</div>` : ''}</div>` : ''}
         <div class="row river">${p.discards.map((t, j) => tileHTML(t, j === last && t === h.last.tile ? 'hot' : t === selT ? 'same' : '')).join('')}</div></div>`;
     }).join('') + `<div class="mid"><div class="n">${h.wall ? h.wall.length : ''}</div><small>张未摸</small>${h.phase === 'play' ? `<div class="arrow" style="transform:rotate(${[180, 90, 0, 270][h.turn]}deg)"></div>` : ''}${
@@ -412,7 +419,37 @@
   function ledger(h) {
     return h.ledger.length ? `<table class="led">${h.ledger.map(l => `<tr><td>${nm(l.from)} 付给 ${nm(l.to)}<br><span class="note">${esc(l.why)}</span></td><td>${l.amt} 分</td></tr>`).join('')}</table>` : '<p class="note">还没有人付过分。</p>';
   }
-  function openLog() { if (G) sheet('这一局的流水', ledger(G)); }
+  function openLog() {
+    if (!G) return;
+    const h = sess.hand && sess.hand.hash;
+    sheet('这一局的流水', ledger(G) + down.map((m, i) => (m ? `<p class="note bad">${nm(i)} 的程序没跑起来，由普通电脑代打：${esc(m)}</p>` : '')).join('') + (h ? `<p class="note">本局指纹 ${h}<br>发牌前就定好的。打完在“复盘”里公开种子，可以核对中途没换过牌。</p>` : ''));
+  }
+
+  // ---------- 复盘 ----------
+  async function openReplay(n) {
+    if (!hist.length) return sheet('复盘', '<p>还没有打完的牌局。打完一局就能在这里一步步看四家的牌。</p>');
+    const rec = hist[n = Math.max(0, Math.min(n, hist.length - 1))], who = rec.seats.map(k => WHO[k].n);
+    const res = await Replay.run(rec, who), S = res.steps;
+    sheet('复盘', `<select id="rpSel" aria-label="选牌局">${hist.map((x, i) => `<option value="${i}" ${i === n ? 'selected' : ''}>${RULE[x.rule]} 第 ${x.no} 局，你 ${x.deltas[0] > 0 ? '+' : ''}${x.deltas[0]} 分，${new Date(x.at).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</option>`).join('')}</select>
+      ${S.length ? `<div class="rp"><p id="rpText" aria-live="polite"></p><div class="ctl"><button class="btn" id="rpPrev">上一步</button><input type="range" id="rpAt" min="0" max="${S.length - 1}" value="0" aria-label="进度"><button class="btn main" id="rpNext">下一步</button></div></div><div id="rpBoard"></div>` : ''}
+      <h3>核对这一局</h3><p id="rpCheck" class="note ${res.ok ? 'ok' : 'bad'}">${esc(res.say)}</p>
+      <p class="note">种子 ${rec.seed}${rec.salt ? `，盐 ${rec.salt}<br>指纹 ${rec.hash}` : ''}</p>
+      <div class="acts2"><button class="btn" id="rpCopy">复制对局记录</button></div><p class="note">记录可以发给别的 AI，用仓库里的 test/verify.js 独立复算。</p>
+      ${res.wall ? `<h3>整副牌的顺序</h3><p class="note">前 53 张是发牌：从庄家起每家 13 张，庄家再拿 1 张。后面从左到右依次摸。</p><div class="row wall">${res.wall.map((t, i) => (i === 53 ? '<span class="cut"></span>' : '') + tileHTML(t)).join('')}</div>` : ''}`, G && !$('game').hidden && !sess.hand ? () => bye() : null);
+    $('rpSel').onchange = e => openReplay(+e.target.value);
+    $('rpCopy').onclick = async e => { const t = JSON.stringify(rec); try { await navigator.clipboard.writeText(t); e.target.textContent = '已复制'; } catch { const a = document.createElement('textarea'); a.value = t; a.readOnly = true; e.target.after(a); a.select(); } };
+    if (!S.length) return;
+    let at = 0;
+    const go = x => {
+      at = Math.max(0, Math.min(S.length - 1, x)); const s = S[at];
+      $('rpAt').value = at; $('rpText').textContent = `${at + 1}/${S.length}　${s.text}`; $('rpPrev').disabled = !at; $('rpNext').disabled = at === S.length - 1;
+      $('rpBoard').innerHTML = s.players.map((p, i) => `<div class="res ${s.seat === i ? 'now' : ''}"><div class="line">${seal(rec.seats[i])}<b>${who[i]}</b>${rec.dealer === i ? '<i class="chip z">庄</i>' : ''}${p.missing ? `<i class="chip">缺${SN[p.missing]}</i>` : ''}<span class="d ${p.delta > 0 ? 'up' : p.delta < 0 ? 'dn' : ''}">${p.delta > 0 ? '+' : ''}${p.delta}</span></div>
+        <div class="row">${p.melds.map(m => tileHTML(m.tile).repeat(m.type === 'peng' ? 3 : 4) + '<span class="gap"></span>').join('')}${p.hand.map((t, j) => tileHTML(t, s.seat === i && s.drew === t && p.hand[j + 1] !== t ? 'hit' : '')).join('')}${p.huTile != null ? '<span class="gap"></span>' + tileHTML(p.huTile, 'hit') : ''}</div>
+        <div class="row riv">${p.discards.map(t => tileHTML(t)).join('')}</div></div>`).join('');
+    };
+    $('rpPrev').onclick = () => go(at - 1); $('rpNext').onclick = () => go(at + 1); $('rpAt').oninput = e => go(+e.target.value); go(0);
+  }
+  const bye = () => { $('bar').innerHTML = `<div class="msg">这局打完了</div><div class="acts">${btn('n', '再来一局', 'yes')}</div>`; $('bar').querySelector('button').onclick = playHand; };
   function endSheet(h, r) {
     const rows = [0, 1, 2, 3].sort((a, b) => r.deltas[b] - r.deltas[a]).map(i => {
       const p = h.players[i], d = r.deltas[i];
@@ -422,9 +459,10 @@
     }).join('');
     const c = h.codes, me = r.deltas[0];
     sheet(`${r.reason}，你${me > 0 ? '赢 ' + me : me < 0 ? '输 ' + -me : '不输不赢'}${me ? ' 分' : ''}`, `
-      ${c ? `<div class="codes"><p>手里${c.has ? '有' : '没有'}红中，抓 ${c.has ? 4 : 6} 个码，中 ${c.n} 个</p><div class="row">${c.tiles.map(t => tileHTML(t, t !== HZ && [0, 4, 8].includes(t % 9) ? 'hit' : '')).join('')}</div></div>` : ''}
-      <div class="acts2"><button class="btn main" id="next">再来一局</button><button class="btn" id="home2">回首页</button></div>${rows}<h3>流水</h3>${ledger(h)}`,
-      () => { ui.ended = true; if (G === h) { $('bar').innerHTML = `<div class="msg">这局打完了</div><div class="acts">${btn('n', '再来一局', 'yes')}</div>`; $('bar').querySelector('button').onclick = playHand; } });
+      ${c ? `<div class="codes"><p>手里${c.has ? '有' : '没有'}红中，${c.tiles.length < (c.has ? 4 : 6) ? `该抓 ${c.has ? 4 : 6} 个码，牌墙只剩 ${c.tiles.length} 张` : `抓 ${c.tiles.length} 个码`}，中 ${c.n} 个</p><div class="row">${c.tiles.map(t => tileHTML(t, t !== HZ && [0, 4, 8].includes(t % 9) ? 'hit' : '')).join('')}</div></div>` : ''}
+      <div class="acts2"><button class="btn main" id="next">再来一局</button><button class="btn" id="toReplay">复盘</button><button class="btn" id="home2">回首页</button></div>${rows}<h3>流水</h3>${ledger(h)}`,
+      () => { if (G === h) bye(); });
+    $('toReplay').onclick = () => { onClose = null; openReplay(0); };
     $('next').onclick = () => { onClose = null; closeSheet(); playHand(); };
     $('home2').onclick = () => { onClose = null; closeSheet(); $('quit').click(); };
   }
