@@ -42,6 +42,7 @@
   saveCfg();
 
   const agents = {};
+  const codeOf = k => (codes[k] && codes[k].ok ? codes[k].code : Host.builtin[k] || '');
   function agentFor(k) {
     if (agents[k]) return agents[k];
     if (codes[k] && codes[k].ok) return (agents[k] = new Host.WorkerBot(codes[k].code));
@@ -235,7 +236,13 @@
     store.set('sess', sess);
     const hand = sess.hand, resuming = Object.keys(hand.answers).length;
     live = !resuming; ui = {};
-    if (!hand.hash && !resuming) { hand.salt = Replay.salt(); hand.hash = await Replay.hash(hand); store.set('sess', sess); if (my !== run) return; }
+    const codes4 = await Promise.all(sess.seats.map(k => (k === 'me' ? 'human' : k.startsWith('pc') ? 'basic' : Replay.sha(codeOf(k)))));
+    if (my !== run) return;
+    if (!hand.hash && !resuming) {
+      Object.assign(hand, { f: 2, v: MJ.VERSION, rule: sess.rule, dealer: sess.dealer, haidi: !!hand.haidi, seats: sess.seats.slice(), codes: codes4, salt: Replay.salt(), src: {} });
+      hand.hash = await Replay.hash(hand); if (my !== run) return;
+      store.set('sess', sess);
+    }
     down = [];
     sess.seats.forEach((k, i) => { const a = i && agentFor(k); if (a && a.start) a.start().catch(e => { if (my !== run) return; down[i] = e.message; noteFault({ seat: i, kind: '启动', msg: e.message }); if (G) draw(); }); });
     $('title').textContent = `${RULE[sess.rule]} 第 ${sess.handNo} 局`;
@@ -243,7 +250,12 @@
     const never = new Promise(() => {});
     const h = G = new MJ.Hand({
       rule: sess.rule, seed: hand.seed, dealer: sess.dealer, haidi: hand.haidi, replay: { ...hand.answers }, names: sess.seats.map(k => WHO[k].n),
-      onAnswer: (id, a) => { if (dead()) return; hand.answers[id] = a; store.set('sess', sess); },
+      onAnswer: (id, a, m) => {
+        if (dead()) return;
+        hand.answers[id] = a;
+        if (hand.src) hand.src[id] = { seat: m.seat, kind: m.kind, by: m.sub ? 'basic' : sess.seats[m.seat], ...(hand.codes[m.seat] !== codes4[m.seat] ? { swap: true } : {}), ...(m.sub ? { sub: true, why: String(m.why).slice(0, 160) } : {}) };
+        store.set('sess', sess);
+      },
       onEvent: (t, d) => (dead() ? never : t === 'fault' ? noteFault(d) : live || t === 'end' ? show(t, d) : undefined),
       agents: sess.seats.map((k, i) => ({
         ask: async (kind, view, opt) => {
@@ -257,10 +269,16 @@
         },
       })),
     });
-    const r = await h.play();
+    let r;
+    try { r = await h.play(); } catch (e) {
+      if (dead()) return;
+      if (!e.replay) throw e;
+      sess.hand = null; store.set('sess', sess); G = null; // 存档坏了：这局作废重发，总分不动
+      playHand(); setTimeout(() => sheet('这局的存档坏了', `<p>${esc(e.message)}</p><p>已经作废重新发牌，总分没有变。</p>`), 300); return;
+    }
     if (dead()) return;
     r.deltas.forEach((d, i) => { sess.totals[i] += d; });
-    hist.unshift({ v: MJ.VERSION, at: Date.now(), no: sess.handNo, rule: sess.rule, seed: hand.seed, salt: hand.salt, hash: hand.hash, dealer: sess.dealer, haidi: !!hand.haidi, seats: sess.seats.slice(), answers: hand.answers, deltas: r.deltas });
+    hist.unshift({ v: hand.v || MJ.VERSION, at: Date.now(), no: sess.handNo, rule: sess.rule, seed: hand.seed, salt: hand.salt, hash: hand.hash, dealer: sess.dealer, haidi: !!hand.haidi, seats: (hand.seats || sess.seats).slice(), answers: hand.answers, deltas: r.deltas, ...(hand.f === 2 ? { f: 2, codes: hand.codes, src: hand.src } : {}) });
     hist.length = Math.min(hist.length, 20); store.set('hist', hist);
     sess.dealer = r.nextDealer; sess.handNo++; sess.hand = null;
     store.set('sess', sess);
@@ -433,6 +451,7 @@
     sheet('复盘', `<select id="rpSel" aria-label="选牌局">${hist.map((x, i) => `<option value="${i}" ${i === n ? 'selected' : ''}>${RULE[x.rule]} 第 ${x.no} 局，你 ${x.deltas[0] > 0 ? '+' : ''}${x.deltas[0]} 分，${new Date(x.at).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</option>`).join('')}</select>
       ${S.length ? `<div class="rp"><p id="rpText" aria-live="polite"></p><div class="ctl"><button class="btn" id="rpPrev">上一步</button><input type="range" id="rpAt" min="0" max="${S.length - 1}" value="0" aria-label="进度"><button class="btn main" id="rpNext">下一步</button></div></div><div id="rpBoard"></div>` : ''}
       <h3>核对这一局</h3><p id="rpCheck" class="note ${res.ok ? 'ok' : 'bad'}">${esc(res.say)}</p>
+      <table class="led chk">${[['wall', '牌墙'], ['acts', '操作'], ['score', '得分']].map(([k, t]) => { const c = res.checks[k]; return `<tr><td><b>${t}</b><br><span class="note">${esc(c.say)}</span></td><td class="${c.ok ? 'ok' : c.ok === false ? 'bad' : ''}">${c.ok ? '通过' : c.ok === false ? '不通过' : '没法查'}</td></tr>`; }).join('')}</table>
       <p class="note">种子 ${rec.seed}${rec.salt ? `，盐 ${rec.salt}<br>指纹 ${rec.hash}` : ''}</p>
       <div class="acts2"><button class="btn" id="rpCopy">复制对局记录</button></div><p class="note">记录可以发给别的 AI，用仓库里的 test/verify.js 独立复算。</p>
       ${res.wall ? `<h3>整副牌的顺序</h3><p class="note">前 53 张是发牌：从庄家起每家 13 张，庄家再拿 1 张。后面从左到右依次摸。</p><div class="row wall">${res.wall.map((t, i) => (i === 53 ? '<span class="cut"></span>' : '') + tileHTML(t)).join('')}</div>` : ''}`, G && !$('game').hidden && !sess.hand ? () => bye() : null);

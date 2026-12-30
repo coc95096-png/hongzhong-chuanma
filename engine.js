@@ -169,11 +169,16 @@
     },
   };
 
+  const show = a => { let s; try { s = JSON.stringify(a); } catch { } return String(s).slice(0, 120); };
+  // 只留规则认的内容，别的字段一律不存
+  const clean = (kind, a) => kind === 'exchange' ? a.slice() : kind !== 'onTurn' ? a : a.action === 'hu' ? { action: 'hu' } : { action: a.action, tile: a.tile };
+  const replayError = (code, id, msg) => Object.assign(new Error(msg), { replay: code, id });
+
   class Hand {
-    /* opts: rule, seed, dealer, names[4], agents[4], haidi(海底加番), onEvent, replay{} , onAnswer
+    /* opts: rule, seed, dealer, names[4], agents[4], haidi(海底加番), onEvent, replay{}（已有的操作）, strict（缺一个操作就报错，复算用）, onAnswer, onReplay
        agent: { ask(kind, view, options) -> Promise } */
     constructor(opts) {
-      Object.assign(this, { haidi: false, replay: {}, onEvent: () => {}, onAnswer: () => {} }, opts);
+      Object.assign(this, { haidi: false, replay: {}, strict: false, onEvent: () => {}, onAnswer: () => {}, onReplay: () => {} }, opts);
       this.rand = rngFrom(this.seed);
       this.askId = 0;
       this.players = [0, 1, 2, 3].map(seat => ({
@@ -212,16 +217,28 @@
 
     async ask(seat, kind, options, valid) {
       const id = this.askId++;
-      if (id in this.replay) return this.replay[id];
-      const view = this.view(seat);
-      let a;
-      try { a = await this.agents[seat].ask(kind, view, options); } catch (e) { a = undefined; this.fault(seat, kind, e && e.message || String(e)); a = null; }
-      if (a === null || !valid(a)) {
-        if (a !== null) this.fault(seat, kind, '返回了不合规则的结果：' + String(JSON.stringify(a)).slice(0, 120));
-        a = Basic[kind](view, options);
+      if (Object.prototype.hasOwnProperty.call(this.replay, id)) {
+        const old = this.replay[id];
+        if (!valid(old)) throw replayError('illegal', id, `第 ${id + 1} 个操作不合规则：${this.players[seat].name} ${kind} ${show(old)}`);
+        this.onReplay(id, { seat, kind });
+        return clean(kind, old);
       }
-      this.onAnswer(id, a);
+      if (this.strict) throw replayError('missing', id, `缺第 ${id + 1} 个操作（${this.players[seat].name} ${kind}）`);
+      const view = this.view(seat);
+      let a, why = null;
+      try {
+        a = await this.agents[seat].ask(kind, view, options);
+        if (!valid(a)) why = '返回了不合规则的结果：' + show(a);
+      } catch (e) { why = (e && e.message) || String(e); }
+      if (why) { this.fault(seat, kind, why); a = Basic[kind](view, options); }
+      a = clean(kind, a);
+      this.onAnswer(id, a, { seat, kind, sub: !!why, why });
       return a;
+    }
+    // 记录里不能有用不上的操作
+    checkLeftover() {
+      const extra = Object.keys(this.replay).filter(k => !(/^(0|[1-9]\d*)$/.test(k) && +k < this.askId));
+      if (extra.length) throw replayError('extra', extra[0], `多出 ${extra.length} 个用不上的操作（${extra.slice(0, 3).join('、')}）`);
     }
     fault(seat, kind, msg) { this.players[seat].errors++; this.onEvent('fault', { seat, kind, msg }); }
 
@@ -256,7 +273,7 @@
       this.exchangeInfo = { dice, off, text: { 1: '拿下家的牌', 2: '跟对家换', 3: '拿上家的牌' }[off] };
       await this.emit('exchangeStart');
       const picks = await Promise.all(this.players.map(p => this.ask(p.seat, 'exchange', null, a => {
-        if (!Array.isArray(a) || a.length !== 3) return false;
+        if (!Array.isArray(a) || a.length !== 3 || !a.every(x => typeof x === 'string')) return false;
         const ts = a.map(toInt);
         if (ts.some(t => t < 0 || t > 26) || new Set(ts.map(suitOf)).size !== 1) return false;
         const c = countOf(p.hand);
@@ -305,7 +322,7 @@
           await this.emit('draw', { seat: p.seat });
         }
         const o = this.turnOptions(p, afterPeng);
-        const act = await this.ask(p.seat, 'onTurn', o, a => a && (
+        const act = await this.ask(p.seat, 'onTurn', o, a => !!a && typeof a === 'object' && (
           (a.action === 'hu' && o.canHu) || (a.action === 'gang' && o.gang.includes(a.tile)) || (a.action === 'discard' && o.discard.includes(a.tile))));
         needDraw = true; afterPeng = false;
 
@@ -499,6 +516,7 @@
     }
 
     async finish(reason) {
+      this.checkLeftover();
       this.phase = 'end'; this.reason = reason;
       const r = { reason, deltas: this.players.map(p => p.delta), nextDealer: this.firstHu ? this.firstHu.dealer : this.dealer };
       await this.emit('end', r);

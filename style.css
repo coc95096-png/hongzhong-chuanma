@@ -183,3 +183,4 @@ nav{grid-template-columns:1.5fr 1fr 1fr 1fr}nav button{padding:0 4px}
 
 .ctl{display:flex;gap:10px;align-items:center}.ctl .btn{flex:none;min-width:84px}.ctl input{flex:1}
 .land #sheet.ing #rpBoard{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}.land #sheet.ing #rpBoard .row .tile{--w:18px}.land #sheet.ing #rpBoard .riv .tile{--w:15px}.land #sheet.ing #rpBoard .d{font-size:19px}.land #sheet.ing #rpBoard .res{padding:6px 0}.land #sheet.ing #rpBoard .res.now{margin-inline:-6px;padding-inline:6px}
+.chk .ok{color:#1c6b3c}.chk .bad{color:#a9211a}

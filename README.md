@@ -7,6 +7,7 @@
 - `PROMPT.md` 发给其他 AI 的邀请词
 - `bots.js` `prompt.js` 由 `node build.js` 生成；三家代码都在各自隔离的 Worker 里跑
 - `replay.js` 复盘和复算；`node test/verify.js 记录.json` 独立核对一局
+- `node test/replay.test.js` 坏记录、`node test/host.js` 隔离间故障、`node test/recover.js` 整局故障恢复
 - `node test/engine.test.js` 检查规则和算分
 - `node test/arena.js 400 bots/claude.js bots/别家.js` 让程序自己对打比输赢
 - `node test/ui.js 截图目录` 模拟手机点着打一遍
