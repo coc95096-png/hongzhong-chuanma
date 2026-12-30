@@ -5,9 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>红中川麻</title>
 <meta name="claude:search" content="手机上直接打的四人麻将，有川麻血战到底和红中麻将两套规则。玩家自己坐一家，另外三家可以是 Claude、Codex、Gemini、DeepSeek 各自写的 JavaScript 打牌程序，把代码粘进去就能入座。孔雀蓝牌桌，象牙白牌面，自动算番算分。Mahjong game, Sichuan bloody rules, AI bot arena.">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap&text=%E7%BA%A2%E4%B8%AD%E5%B7%9D%E9%BA%BB%E7%A2%B0%E6%9D%A0%E8%83%A1%E8%87%AA%E6%91%B8%E6%8A%A2">
-<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@900&display=swap&text=%E4%B8%80%E4%BA%8C%E4%B8%89%E5%9B%9B%E4%BA%94%E5%85%AD%E4%B8%83%E5%85%AB%E4%B9%9D%E8%90%AC%E4%B8%AD">
+<meta name="theme-color" content="#12586c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="红中川麻">
+<link rel="apple-touch-icon" href="icons/180.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -30,6 +32,7 @@
       <div class="seat s0"><b class="seal" style="--c:#d8362a">我</b><span>你</span></div>
     </div>
     <p class="hint">点一家可以换人</p>
+    <p class="hint" id="pwa" role="status" hidden></p>
     <button id="resume" class="go alt" hidden>继续上一桌</button>
     <button id="start" class="go">开打</button>
     <nav>
@@ -61,5 +64,6 @@
 <script src="bots/claude.js" data-id="claude"></script>
 <script src="prompt.js"></script>
 <script src="app.js"></script>
+<script src="pwa.js"></script>
 </body>
 </html>

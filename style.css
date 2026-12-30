@@ -1,3 +1,5 @@
+@font-face{font-family:"Ma Shan Zheng";src:url(fonts/title.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Noto Serif SC";font-weight:900;src:url(fonts/tiles.woff2) format("woff2");font-display:swap}
 :root{--felt:#12586c;--felt2:#0c4354;--deep:#08303d;--ivory:#fffaf0;--ink:#22262b;--gold:#f0b43a;--red:#d8362a;--soft:#bfe0e6;--side:#e2a12c}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
